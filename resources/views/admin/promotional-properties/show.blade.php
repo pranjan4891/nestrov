@@ -1,0 +1,5 @@
+@extends('admin.layouts.master')
+
+@section('content')
+<div class="container-fluid mt-4"><div class="card shadow-sm"><div class="card-header d-flex justify-content-between align-items-center"><h4 class="mb-0">{{ $promotion->hero_title ?: 'Promotional Property' }}</h4><div><a href="{{ route('admin.promotional_properties.index') }}" class="btn btn-secondary">Back</a> <a href="{{ route('admin.promotional_properties.edit', $promotion->id) }}" class="btn btn-primary">Edit</a></div></div><div class="card-body"><div class="row g-3"><div class="col-md-3"><strong>Brand</strong><p>{{ $promotion->brand_name }}</p></div><div class="col-md-3"><strong>City</strong><p>{{ $promotion->city ?: '—' }}</p></div><div class="col-md-3"><strong>Hotline</strong><p>{{ $promotion->hotline }}</p></div><div class="col-md-3"><strong>Status</strong><p>{{ $promotion->status ? 'Active' : 'Inactive' }}</p></div><div class="col-md-6"><strong>Overview</strong><p>{{ $promotion->overview_description }}</p></div><div class="col-md-6"><strong>Highlights</strong><p>{{ $promotion->highlight_description }}</p></div></div></div></div></div>
+@endsection
