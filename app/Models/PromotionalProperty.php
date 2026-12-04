@@ -9,7 +9,7 @@ use App\Models\Country;
 class PromotionalProperty extends Model
 {
     protected $fillable = [
-        'slug', 'city', 'country_id', 'meta_title', 'meta_description', 'meta_keywords',
+        'slug', 'city', 'country_id', 'crm_project_id', 'crm_project_name', 'crm_project_location', 'meta_title', 'meta_description', 'meta_keywords',
         'google_tag_script', 'conversion_script', 'brand_name', 'hotline', 'logo_image', 'favicon', 'slider_images',
         'hero_title', 'hero_subtitle', 'hero_location', 'hero_facts',
         'hero_heading', 'hero_description', 'hero_price', 'overview_label',

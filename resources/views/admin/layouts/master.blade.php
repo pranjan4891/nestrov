@@ -96,6 +96,13 @@ $(document).ready(function () {
         width: '100%'
     });
 
+    $('#crm-project').select2({ placeholder: '-- Search/select CRM project --', allowClear: true, width: '100%' })
+        .on('change', function () {
+            const option = this.options[this.selectedIndex];
+            $('#crm-project-name').val(option?.dataset.name || '');
+            $('#crm-project-location').val(option?.dataset.location || '');
+        }).trigger('change');
+
     function formatIcon(icon) {
         if (!icon.id) return icon.text;
         return '<i class="' + icon.id + '"></i> ' + icon.text;

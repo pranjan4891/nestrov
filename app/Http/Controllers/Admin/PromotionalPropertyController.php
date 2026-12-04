@@ -10,6 +10,7 @@ use App\Models\Country;
 use App\Models\Location;
 use App\Models\State;
 use App\Models\AmenityIcon;
+use Illuminate\Support\Facades\Http;
 
 class PromotionalPropertyController extends Controller
 {
@@ -23,7 +24,8 @@ class PromotionalPropertyController extends Controller
         $promotion = new PromotionalProperty(['brand_name' => 'Akash Infra', 'hero_title' => 'DHOLERA SIR', 'hero_subtitle' => 'By Akash Infra', 'hotline' => '+91 9818880789', 'disclaimer_label' => 'Disclaimer', 'agent_rera_label' => 'Real Estate Agent Name and RERA', 'agent_rera_content' => 'Mr. Amit Bidhuri, UPRERAAGT17591']);
         $countries = Country::where('is_active', true)->orderBy('name')->get();
         $amenityIcons = AmenityIcon::latest()->get();
-        return view('admin.promotional-properties.edit', compact('promotion', 'countries', 'amenityIcons'));
+        $crmProjects = $this->crmProjects();
+        return view('admin.promotional-properties.edit', compact('promotion', 'countries', 'amenityIcons', 'crmProjects'));
     }
 
     public function edit(int $id)
@@ -35,7 +37,8 @@ class PromotionalPropertyController extends Controller
         }
         $countries = Country::where('is_active', true)->orderBy('name')->get();
         $amenityIcons = AmenityIcon::latest()->get();
-        return view('admin.promotional-properties.edit', compact('promotion', 'countries', 'amenityIcons'));
+        $crmProjects = $this->crmProjects();
+        return view('admin.promotional-properties.edit', compact('promotion', 'countries', 'amenityIcons', 'crmProjects'));
     }
 
     public function show(int $id)
@@ -125,6 +128,9 @@ class PromotionalPropertyController extends Controller
             '*.required' => 'This field is required.',
         ]);
         $request->validate([
+            'crm_project_id' => ['nullable', 'string', 'max:255'],
+            'crm_project_name' => ['nullable', 'string', 'max:255'],
+            'crm_project_location' => ['nullable', 'string', 'max:255'],
             'favicon' => ['nullable', 'image', 'mimes:ico,png,webp'],
             'logo_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'slider_images.*' => ['nullable', 'image', 'max:20480'],
@@ -135,7 +141,7 @@ class PromotionalPropertyController extends Controller
             'amenity_icon_file' => ['nullable', 'file', 'mimes:svg', 'max:1024'],
             'amenity_icon_name' => ['nullable', 'string', 'max:255'],
         ]);
-        $data = $request->except(['_token', 'logo_image', 'favicon', 'slider_images', 'remove_slider_images', 'state_id', 'city_id', 'country', 'highlight_image', 'highlight_background_image', 'brochure_image', 'privacy_policy_file', 'agent_rera_file', 'developer_background_image', 'amenity_items', 'amenities_type', 'amenity_items_dirty', 'amenity_images', 'amenities_background_image', 'price_items', 'price_background_image', 'floorplan_files', 'floorplan_background_image', 'gallery_files', 'gallery_background_image', 'location_background_image', 'theme_colors']);
+        $data = $request->except(['_token', 'logo_image', 'favicon', 'slider_images', 'remove_slider_images', 'state_id', 'city_id', 'country', 'highlight_image', 'highlight_background_image', 'brochure_image', 'privacy_policy_file', 'agent_rera_file', 'developer_background_image', 'amenity_items', 'amenities_type', 'amenity_items_dirty', 'removed_amenity_icons', 'amenity_images', 'amenities_background_image', 'price_items', 'price_background_image', 'floorplan_files', 'floorplan_background_image', 'gallery_files', 'gallery_background_image', 'location_background_image', 'theme_colors']);
         if ($request->boolean('amenity_items_dirty') && $request->has('amenities_type')) {
             $data['amenities_type'] = $request->input('amenities_type') === 'icon' ? 'icon' : 'image';
         }
@@ -200,7 +206,20 @@ class PromotionalPropertyController extends Controller
             }
             $amenities[] = $item;
         }
-        if ($request->boolean('amenity_items_dirty')) $data['amenity_items'] = $amenities;
+        if ($request->boolean('amenity_items_dirty')) {
+            // Keep previously saved icon cards unless the admin explicitly removed them.
+            // This protects existing cards when a newly added card is submitted with a
+            // different dynamic form index.
+            $submittedIcons = collect($amenities)->pluck('icon')->filter()->all();
+            $removedIcons = $request->input('removed_amenity_icons', []);
+            foreach (($promotion->amenity_items ?: []) as $oldItem) {
+                $oldIcon = $oldItem['icon'] ?? null;
+                if ($request->input('amenities_type') === 'icon' && ($oldItem['type'] ?? null) === 'icon' && $oldIcon && !in_array($oldIcon, $submittedIcons, true) && !in_array($oldIcon, $removedIcons, true)) {
+                    $amenities[] = $oldItem;
+                }
+            }
+            $data['amenity_items'] = array_values($amenities);
+        }
         foreach (['hero_facts', 'location_advantages'] as $field) {
             $data[$field] = $this->decodeLines($request->input($field));
         }
@@ -374,6 +393,18 @@ class PromotionalPropertyController extends Controller
     }
 
     private function storeAmenityImage($file): string { return $this->storeCroppedJpeg($file, 360, 240, 'amenity_', 500); }
+
+    private function crmProjects(): array
+    {
+        try {
+            $response = Http::acceptJson()->timeout(10)->get('https://ncapi.ncofficial.com/api/public/projects');
+            if (!$response->successful()) return [];
+            $projects = $response->json('data', []);
+            return is_array($projects) ? $projects : [];
+        } catch (\Throwable) {
+            return [];
+        }
+    }
     private function storeAmenitiesBackground($file): string { return $this->storeCroppedJpeg($file, 1100, 660, 'amenities_bg_', 700); }
 
     private function storeCroppedJpeg($file, int $width, int $height, string $prefix, int $maxKb): string

@@ -2,7 +2,7 @@
 <html lang="en">
 
   <head>
-    <style>.enquiry-modal{display:none;position:fixed;inset:0;z-index:20;background:#0008;align-items:center;justify-content:center;padding:20px}.enquiry-modal.open{display:flex}.enquiry-dialog{position:relative;display:grid;grid-template-columns:1fr 1fr;width:min(980px,100%);background:#fff}.enquiry-image{min-height:520px}.enquiry-image img{width:100%;height:100%;object-fit:cover}.enquiry-form{padding:30px}.enquiry-form h2,.enquiry-form h3{text-align:center}.enquiry-strip{background:#0b3153;color:#fff;text-align:center;padding:8px;font-size:22px}.enquiry-form form{display:flex;flex-direction:column;gap:12px}.enquiry-form input{border:1px solid #9aa0a6;border-radius:28px;padding:14px 18px;font-size:17px}.enquiry-close{position:absolute;right:12px;top:6px;background:none;border:0;font-size:34px;cursor:pointer}.enquiry-form .btn{border:0;cursor:pointer}@media(max-width:600px){.enquiry-dialog{grid-template-columns:1fr}.enquiry-image{display:none}}</style>
+    <style>.enquiry-modal{display:none;position:fixed;inset:0;z-index:20;background:#0008;align-items:center;justify-content:center;padding:20px}.enquiry-modal.open{display:flex}.enquiry-dialog{position:relative;display:grid;grid-template-columns:1fr 1fr;width:min(980px,100%);background:#fff}.enquiry-image{min-height:520px}.enquiry-image img{width:100%;height:100%;object-fit:cover}.enquiry-form{padding:30px}.enquiry-form h2,.enquiry-form h3{text-align:center}.enquiry-strip{background:#0b3153;color:#fff;text-align:center;padding:8px;font-size:22px}.enquiry-form form{display:flex;flex-direction:column;gap:12px}.enquiry-form input{border:1px solid #9aa0a6;border-radius:28px;padding:14px 18px;font-size:17px}.enquiry-form .consent-row{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.35}.enquiry-form .consent-row input{width:18px;height:18px;flex:0 0 auto;margin:1px 0 0;padding:0}.enquiry-close{position:absolute;right:12px;top:6px;background:none;border:0;font-size:34px;cursor:pointer}.enquiry-form .btn{border:0;cursor:pointer}@media(max-width:600px){.enquiry-dialog{grid-template-columns:1fr}.enquiry-image{display:none}}</style>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>{{ $promotion->meta_title ?: ($promotion->hero_title ?: 'Promotional Property') }}</title>
@@ -58,6 +58,8 @@
       h1, h2, h3, h4, h5, h6 { color: var(--theme-heading); }
       a { color: var(--theme-primary); }
       header { background: var(--section-header-bg) !important; color: var(--section-header-text) !important; }
+      /* Keep this landing-page header in the normal document flow so it scrolls away. */
+      body > header { position: static; top: auto; }
       header a, header .hotline, header .hotline strong { color: var(--section-header-text) !important; }
       #hero, #highlights { background-color: var(--section-banner-bg) !important; color: var(--section-banner-text) !important; }
       #hero h1, #hero h2, #hero h3, #hero p, #hero b, #hero .price-line,
@@ -72,7 +74,7 @@
       .amenity-image-card { border-color: var(--section-amenities-accent); }
       .amenity-image-card strong { background: linear-gradient(90deg, var(--theme-secondary), var(--theme-accent), var(--theme-secondary)); color: var(--section-amenities-text); }
       .amenity-prev, .amenity-next { background: var(--section-amenities-bg); border-color: var(--section-amenities-accent); }
-      .amenity-icon { display: block; width: 72px; height: 72px; margin: 0 auto 14px; background: var(--section-amenities-accent); -webkit-mask: var(--icon-url) center / contain no-repeat; mask: var(--icon-url) center / contain no-repeat; }
+      .amenity-icon { display: block; width: 72px; height: 72px; margin: 0 auto 14px; background: var(--theme-secondary); -webkit-mask: var(--icon-url) center / contain no-repeat; mask: var(--icon-url) center / contain no-repeat; }
       .diamond-icon path { stroke: var(--section-banner-accent); }
     </style>
     <style>
@@ -128,14 +130,19 @@
       </section>
       <section class="dark amenities" id="amenities" @if($promotion->amenities_background_image) style="background-image:linear-gradient(#0b3153cc,#0b3153cc),url('{{ asset($promotion->amenities_background_image) }}');background-size:cover;background-position:center" @endif>
         <h2>{{ $promotion->amenities_title ?: 'ENHANCE YOUR EXPERIENCE WITH AMENITIES' }}</h2>
-        @if(($promotion->amenities_type ?: 'image') === 'icon')
+        @php($amenityItems = $promotion->amenity_items ?: [])
+        @php($amenityMode = $promotion->amenities_type ?: 'image')
+        @php($savedAmenityTypes = collect($amenityItems)->pluck('type')->filter()->unique()->values())
+        @php($amenityMode = $savedAmenityTypes->count() === 1 ? $savedAmenityTypes->first() : $amenityMode)
+        @php($assetUrl = fn ($path) => asset('public/' . ltrim(preg_replace('#^public/#', '', (string) $path), '/')))
+        @if($amenityMode === 'icon')
           <div class="amenity-grid">
-            @foreach(($promotion->amenity_items ?: []) as $amenity)
+            @foreach($amenityItems as $amenity)
               @if(!empty($amenity['icon']))
                 @php($iconPath = ltrim($amenity['icon'], '/'))
                 @php($iconPath = str_starts_with($iconPath, 'public/') ? substr($iconPath, 7) : $iconPath)
                 <div>
-                  <span class="amenity-icon" style="--icon-url:url('{{ asset('public/'.$iconPath) }}')" aria-hidden="true"></span>
+                  <span class="amenity-icon" style="--icon-url:url('{{ $assetUrl($iconPath) }}')" aria-hidden="true"></span>
                   <strong>{{ $amenity['title'] ?? '' }}</strong>
                 </div>
               @endif
@@ -143,7 +150,7 @@
           </div>
         @else
           <div class="amenity-image-slider" @if(($promotion->amenities_background_type ?: 'color') === 'color') style="background:{{ $promotion->amenities_background_color ?: '#0b3153' }}" @elseif($promotion->amenities_background_image_alt) style="background-image:linear-gradient(#0b3153cc,#0b3153cc),url('{{ asset($promotion->amenities_background_image_alt) }}');background-size:cover;background-position:center" @endif><div class="amenity-image-track">
-            @foreach(($promotion->amenity_items ?: []) as $amenity) @if(!empty($amenity['image']))<div class="amenity-image-card"><img src="{{ asset($amenity['image']) }}" alt="{{ $amenity['title'] ?? '' }}"><strong>{{ $amenity['title'] ?? '' }}</strong></div>@endif @endforeach
+            @foreach($amenityItems as $amenity) @if(!empty($amenity['image']))<div class="amenity-image-card"><img src="{{ $assetUrl($amenity['image']) }}" alt="{{ $amenity['title'] ?? '' }}"><strong>{{ $amenity['title'] ?? '' }}</strong></div>@endif @endforeach
           </div><button type="button" class="amenity-prev" aria-label="Previous amenity">‹</button><button type="button" class="amenity-next" aria-label="Next amenity">›</button></div>
         @endif
       </section>
@@ -179,7 +186,7 @@
     </footer>
     <div class="bottom"><a href="tel:+919818880789">☎<small>TAP TO CALL</small></a><a href="#contact">✉<small>ENQUIRE
           NOW</small></a><a href="https://wa.me/919818880789">◉<small>WHATSAPP</small></a></div>
-    <div class="enquiry-modal" id="enquiryModal"><div class="enquiry-dialog"><button class="enquiry-close" type="button">&times;</button><div class="enquiry-image"><img src="{{ asset($promotion->slider_images[0] ?? 'public/assets/images/land.jpg') }}" alt="{{ $promotion->hero_title }}"></div><div class="enquiry-form"><h2>{{ $promotion->hero_title ?: $promotion->brand_name }}</h2><div class="enquiry-strip">{{ $promotion->hero_description ?: 'Multipurpose Land' }}</div><h3>GET BROCHURE, LAYOUTS NOW</h3><form id="promotional-enquiry-form" action="{{ route('promotional-properties.enquiry.store', ['slug' => $promotion->slug]) }}" method="POST"><input type="hidden" name="_token" value="{{ csrf_token() }}"><input name="user_name" placeholder="Name" required><input name="phone" placeholder="Phone" required><input name="email" type="email" placeholder="Email" required><button class="btn" type="submit">Submit</button><p class="enquiry-error" hidden></p></form></div></div></div>
+    <div class="enquiry-modal" id="enquiryModal"><div class="enquiry-dialog"><button class="enquiry-close" type="button">&times;</button><div class="enquiry-image"><img src="{{ asset($promotion->slider_images[0] ?? 'public/assets/images/land.jpg') }}" alt="{{ $promotion->hero_title }}"></div><div class="enquiry-form"><h2>{{ $promotion->hero_title ?: $promotion->brand_name }}</h2><div class="enquiry-strip">{{ $promotion->hero_description ?: 'Multipurpose Land' }}</div><h3>GET BROCHURE, LAYOUTS NOW</h3><form id="promotional-enquiry-form" action="{{ route('promotional-properties.enquiry.store', ['slug' => $promotion->slug]) }}" method="POST"><input type="hidden" name="_token" value="{{ csrf_token() }}"><input name="user_name" placeholder="Name" required><input name="phone" placeholder="Phone" required><input name="email" type="email" placeholder="Email" required><label class="consent-row"><input type="checkbox" name="marketing_consent" value="1" required><span>I Authorize Nestrov Consulting Private Limited To Call, Send SMS, Email & Whatsapp To Offer Information & Services.</span></label><button class="btn" type="submit">Submit</button><p class="enquiry-error" hidden></p></form></div></div></div>
     <div class="enquiry-modal" id="thankyouModal"><div class="enquiry-dialog" style="display:block;max-width:520px;padding:48px;text-align:center"><button class="enquiry-close thankyou-close" type="button">&times;</button><h2>Thank You!</h2><p id="thankyouMessage">Your enquiry has been submitted successfully.</p><button type="button" class="btn thankyou-close">Close</button></div></div>
     <script src="{{ asset('public/assets/js/main.js') }}"></script>
     <script>
